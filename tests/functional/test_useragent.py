@@ -15,6 +15,9 @@ import pytest
 from awscli import __version__ as awscli_version
 from awscli.testutils import mock
 from tests import CLIRunner, HTTPResponse
+
+# The vendored botocore tests import these helpers from this module.
+# review-check: allow tests-no-import-from-test-modules -- re-export for the vendored botocore tests
 from tests.functional.botocore.test_useragent import (
     get_captured_ua_strings,  # noqa: F401 - re-exported to other tests
     parse_registered_feature_ids,
