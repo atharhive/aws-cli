@@ -15,6 +15,7 @@ from unittest import mock
 
 import botocore.session
 import pytest
+from botocore.exceptions import ClientError
 from botocore.stub import Stubber
 
 from awscli.customizations.lambdaweb import wait
@@ -417,7 +418,7 @@ def test_wait_non_throttling_client_error_propagates(client, stubber):
         mock.patch.object(wait.time, 'sleep'),
         mock.patch.object(wait.time, 'monotonic', return_value=0.0),
     ):
-        with pytest.raises(Exception) as excinfo:
+        with pytest.raises(ClientError, match='ResourceNotFoundException'):
             wait.wait_for_endpoint_active(
                 client,
                 FUNCTION_NAME,
@@ -425,7 +426,6 @@ def test_wait_non_throttling_client_error_propagates(client, stubber):
                 timeout_seconds=60,
                 poll_interval_seconds=1,
             )
-    assert 'ResourceNotFoundException' in str(excinfo.value)
 
 
 def test_wait_keyboard_interrupt_prints_resume_to_stderr(

@@ -12,6 +12,7 @@
 # language governing permissions and limitations under the License.
 import errno
 import json
+import subprocess
 import unittest
 
 import botocore.session
@@ -182,28 +183,31 @@ class TestExecuteCommand(unittest.TestCase):
             self.describe_tasks_response_fail
         )
 
-        with self.assertRaises(Exception):
-            rc = self.caller.invoke(
+        with self.assertRaises(ValueError) as cm:
+            self.caller.invoke(
                 'ecs',
                 'ExecuteCommand',
                 self.execute_command_params,
                 mock.Mock(),
             )
-            self.assertEqual(rc, 0)
-            self.client.execute_command.assert_called_with(
-                **self.execute_command_params
-            )
+        self.assertEqual(str(cm.exception), executecommand.TASK_NOT_FOUND)
+        self.client.execute_command.assert_called_with(
+            **self.execute_command_params
+        )
 
     @mock.patch('awscli.customizations.ecs.executecommand.check_call')
     def test_when_check_call_fails(self, mock_check_call):
-        mock_check_call.side_effect = [0, Exception('some Exception')]
+        mock_check_call.side_effect = [
+            0,
+            subprocess.CalledProcessError(1, 'session-manager-plugin'),
+        ]
 
         self.client.execute_command.return_value = (
             self.execute_command_response
         )
         self.client.describe_tasks.return_value = self.describe_tasks_response
 
-        with self.assertRaises(Exception):
+        with self.assertRaises(subprocess.CalledProcessError):
             self.caller.invoke(
                 'ecs',
                 'ExecuteCommand',
@@ -211,17 +215,17 @@ class TestExecuteCommand(unittest.TestCase):
                 mock.Mock(),
             )
 
-            mock_check_call_list = mock_check_call.call_args[0][0]
-            mock_check_call_list[1] = json.loads(mock_check_call_list[1])
-            self.assertEqual(
-                mock_check_call_list,
-                [
-                    'session-manager-plugin',
-                    self.execute_command_response["session"],
-                    self.region,
-                    'StartSession',
-                    self.profile,
-                    json.dumps(self.ssm_request_parameters),
-                    self.endpoint_url,
-                ],
-            )
+        mock_check_call_list = mock_check_call.call_args[0][0]
+        mock_check_call_list[1] = json.loads(mock_check_call_list[1])
+        self.assertEqual(
+            mock_check_call_list,
+            [
+                'session-manager-plugin',
+                self.execute_command_response["session"],
+                self.region,
+                'StartSession',
+                self.profile,
+                json.dumps(self.ssm_request_parameters),
+                self.endpoint_url,
+            ],
+        )
